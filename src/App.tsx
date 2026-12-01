@@ -1,121 +1,77 @@
 import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
 import './App.css'
+import { CltVsPjView } from './components/CltVsPjView'
+import { FreelancerView } from './components/FreelancerView'
 
-function App() {
-  const [count, setCount] = useState(0)
+type ActiveTab = 'clt-vs-pj' | 'freelancer'
+
+export function App() {
+  const [activeTab, setActiveTab] = useState<ActiveTab>('clt-vs-pj')
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
+    <div className="app-shell">
+      <header className="topbar">
+        <div className="container topbar__inner">
+          <div className="brand">
+            <span className="brand__mark" aria-hidden="true">
+              SP
+            </span>
+            <div>
+              <strong className="brand__name">SimulaPJ</strong>
+              <span className="brand__tagline">Comparador CLT vs PJ &amp; Precificação</span>
+            </div>
+          </div>
+
+          <nav className="tabs" role="tablist" aria-label="Ferramentas do SimulaPJ">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'clt-vs-pj'}
+              className={`tab ${activeTab === 'clt-vs-pj' ? 'tab--active' : ''}`}
+              onClick={() => setActiveTab('clt-vs-pj')}
+            >
+              CLT vs PJ
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'freelancer'}
+              className={`tab ${activeTab === 'freelancer' ? 'tab--active' : ''}`}
+              onClick={() => setActiveTab('freelancer')}
+            >
+              Valor/Hora Freelancer
+            </button>
+          </nav>
         </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
+      </header>
+
+      <main className="container main-content">
+        <section className="hero">
+          <h1 className="hero__title">
+            {activeTab === 'clt-vs-pj'
+              ? 'Compare propostas CLT e PJ com números reais.'
+              : 'Calcule seu valor/hora mínimo como freelancer.'}
+          </h1>
+          <p className="hero__subtitle">
+            {activeTab === 'clt-vs-pj'
+              ? 'Simule INSS progressivo, IRRF com desconto simplificado automático, FGTS, 13º, férias, benefícios e alíquotas do Simples Nacional ou Lucro Presumido.'
+              : 'Defina sua meta líquida, inclua férias remuneradas, impostos e custos fixos para precificar projetos sem perder margem.'}
           </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+        </section>
 
-      <div className="ticks"></div>
+        {activeTab === 'clt-vs-pj' ? <CltVsPjView /> : <FreelancerView />}
+      </main>
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
+      <footer className="footer">
+        <div className="container footer__inner">
+          <p>
+            <strong>SimulaPJ</strong> — Projeto acadêmico de Integração Contínua (CI/CD). Os
+            cálculos têm caráter educativo e estimativo; consulte um contador para decisões fiscais.
+          </p>
+          <span className="footer__badge">SPA 100% client-side • v0.2.0</span>
         </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+      </footer>
+    </div>
   )
 }
 
