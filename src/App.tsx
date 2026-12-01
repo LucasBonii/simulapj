@@ -68,7 +68,7 @@ export function App() {
             <strong>SimulaPJ</strong> — Projeto acadêmico de Integração Contínua (CI/CD). Os
             cálculos têm caráter educativo e estimativo; consulte um contador para decisões fiscais.
           </p>
-          <span className="footer__badge">SPA 100% client-side • v0.2.0</span>
+          <span className="footer__badge">SPA 100% client-side • v0.3.0</span>
         </div>
       </footer>
     </div>
