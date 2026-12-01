@@ -1,5 +1,7 @@
 # SimulaPJ — Simulador CLT vs PJ & Calculadora Freelancer
 
+[![CI Pipeline](https://github.com/LucasBonii/simulapj/actions/workflows/ci.yml/badge.svg)](https://github.com/LucasBonii/simulapj/actions/workflows/ci.yml)
+
 > Projeto final da disciplina de **Integração Contínua (CI/CD)**: uma Single Page Application (SPA) desenvolvida com foco em automação completa de versionamento, qualidade, testes, segurança, build, deploy contínuo, monitoramento e containerização.
 
 ## 1. Sobre o projeto
@@ -65,13 +67,41 @@ Este projeto adota o **GitHub Flow** combinado com **Conventional Commits** e **
 - **Tags de versão:** marcos incrementais (`v0.1.0`, `v0.2.0`, ..., `v1.0.0`) acompanhando a evolução do projeto.
 
 ## 7. Pipeline CI/CD
-*(Em construção incremental — Fases 3 a 7)*
+O pipeline principal está definido em [`.github/workflows/ci.yml`](.github/workflows/ci.yml) e é disparado automaticamente em todo `push` e `pull_request` direcionado à branch `main`:
+
+```mermaid
+flowchart LR
+  A[Commit / Pull Request] --> B[Qualidade: Oxlint + TypeScript]
+  A --> C[Testes: Vitest + Cobertura]
+  B --> D[Build de Produção]
+  C --> D
+```
+
+- **Fail-fast / Quality Gate:** O job `build` declara `needs: [quality, test]`. Qualquer erro de lint, tipagem, teste quebrado ou cobertura abaixo do mínimo interrompe o pipeline e impede o avanço da entrega.
+- **Instalação determinística:** Todos os jobs utilizam `npm ci` com cache do `package-lock.json`.
 
 ## 8. Testes automatizados
-*(Em construção — Fase 3)*
+Os testes são executados com **Vitest** e **React Testing Library** (`jsdom`), divididos em:
+- **Testes unitários de domínio** (`src/domain/*.test.ts`): validam faixas progressivas de INSS, teto previdenciário, IRRF (dedução legal vs desconto simplificado), alíquotas do Simples Nacional/Lucro Presumido/MEI, cálculo de break-even, calculadora freelancer e persistência resiliente no `localStorage`.
+- **Testes de integração de UI** (`src/App.test.tsx`): validam navegação entre abas, recálculos em tempo real, alerta de limite MEI, presets rápidos, salvamento/remoção de cenários e presença dos espaços patrocinados.
+
+### Critérios automatizados de cobertura (`vitest.config.ts`)
+O pipeline exige os seguintes patamares mínimos via provider `v8` (falhando automaticamente caso caiam abaixo da meta):
+- **Lines:** ≥ 80%
+- **Statements:** ≥ 80%
+- **Functions:** ≥ 80%
+- **Branches:** ≥ 75%
+
+Comandos locais:
+```bash
+npm run test           # Executa toda a suíte
+npm run test:coverage  # Executa com relatório e validação de thresholds
+```
 
 ## 9. Qualidade de código
-*(Em construção — Fase 3)*
+A verificação estática ocorre em duas camadas complementares no job `quality`:
+1. **Oxlint (`.oxlintrc.json`) com `--deny-warnings`:** executa mais de 150 regras de `correctness`, `suspicious`, `perf`, React Hooks, proibição de `any` explícito (`typescript/no-explicit-any`) e proibição de `console.log` em produção (`no-console`). Qualquer aviso ou erro bloqueia o pipeline.
+2. **TypeScript em modo `strict` (`npm run typecheck`):** valida tipos, variáveis/parâmetros não utilizados e exaustividade de `switch` via `tsc -b --noEmit`.
 
 ## 10. Segurança
 *(Em construção — Fase 4)*

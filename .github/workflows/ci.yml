@@ -1,0 +1,108 @@
+name: CI Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Qualidade (Lint & Typecheck)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Instalar dependências (determinístico)
+        run: npm ci
+
+      - name: Análise estática e Lint (Oxlint --deny-warnings)
+        run: npm run lint
+
+      - name: Verificação estrita de tipos (TypeScript)
+        run: npm run typecheck
+
+  test:
+    name: Testes & Cobertura (Vitest)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Instalar dependências (determinístico)
+        run: npm ci
+
+      - name: Executar testes automatizados e validar cobertura mínima
+        run: npm run test:coverage
+
+      - name: Publicar resumo de cobertura no Job Summary
+        if: always() && hashFiles('coverage/coverage-summary.json') != ''
+        run: |
+          node -e '
+            const fs = require("fs");
+            const data = JSON.parse(fs.readFileSync("coverage/coverage-summary.json", "utf8")).total;
+            const summary = [
+              "### Relatório de Cobertura de Testes (Vitest V8)",
+              "| Métrica | Cobertura | Meta mínima |",
+              "| :--- | :---: | :---: |",
+              `| Statements | **${data.statements.pct}%** (${data.statements.covered}/${data.statements.total}) | 80% |`,
+              `| Branches | **${data.branches.pct}%** (${data.branches.covered}/${data.branches.total}) | 75% |`,
+              `| Functions | **${data.functions.pct}%** (${data.functions.covered}/${data.functions.total}) | 80% |`,
+              `| Lines | **${data.lines.pct}%** (${data.lines.covered}/${data.lines.total}) | 80% |`,
+            ].join("\n");
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + "\n");
+          '
+
+      - name: Armazenar artefato do relatório de cobertura
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage/
+          retention-days: 14
+
+  build:
+    name: Build da Aplicação
+    needs: [quality, test]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Instalar dependências (determinístico)
+        run: npm ci
+
+      - name: Gerar build de produção (Vite)
+        run: npm run build
+
+      - name: Verificar integridade do artefato dist/
+        run: |
+          test -f dist/index.html
+          ls -lh dist/ dist/assets/
