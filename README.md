@@ -9,17 +9,21 @@ O foco técnico do projeto é demonstrar um processo completo e automatizado de 
 `Código → Git/PR → Dependências → Qualidade → Testes → Segurança → Build → Deploy → Monitoramento`
 
 ## 2. Serviço proposto
-*(Em desenvolvimento — será detalhado na versão `v0.2.0`)*
+O **SimulaPJ** resolve uma dúvida real e frequente no mercado brasileiro: *"vale mais a pena aceitar uma proposta CLT ou PJ, e quanto devo cobrar por hora como freelancer?"*.
+
+Como produto Web com potencial de monetização, a interface prevê **espaços publicitários e de conteúdo patrocinado** dedicados a parceiros estratégicos do público-alvo (contabilidades digitais, contas PJ sem tarifa e planos de saúde empresariais), implementados de forma ilustrativa pelo componente `SponsoredSlot`.
 
 ## 3. Funcionalidades
-- [ ] Comparador detalhado CLT vs PJ (INSS, IRRF, FGTS, 13º, férias, benefícios e Simples Nacional / Fator R)
-- [ ] Calculadora de Valor/Hora Freelancer com metas de renda e custos fixos
-- [ ] Simulação de cenários salvos localmente e compartilhamento de resumo
-- [ ] Espaços previstos na interface para anúncios / parceiros patrocinados (contabilidade PJ, bancos digitais)
+- [x] **Comparador CLT vs PJ:** cálculo progressivo de INSS por faixas, IRRF com seleção automática entre dedução legal e desconto simplificado, 13º salário, 1/3 de férias, FGTS (opcional) e benefícios (VR/VA, plano de saúde, outros).
+- [x] **Múltiplos regimes PJ:** Simples Nacional (Anexo III com Fator R e Anexo V), Lucro Presumido e MEI (com alerta automático quando o faturamento anual excede o teto de R\$ 81.000).
+- [x] **Ponto de equilíbrio (Break-even):** calcula automaticamente qual faturamento mensal PJ empata com o pacote CLT informado.
+- [x] **Calculadora de Valor/Hora Freelancer:** estima valor/hora mínimo, diária e orçamento de projeto considerando meta líquida, férias remuneradas, impostos e custos fixos.
+- [x] **Cenários rápidos, persistência local e compartilhamento:** presets prontos (Júnior, Pleno, Sênior), salvamento no `localStorage` e botão para copiar resumo formatado.
+- [x] **Espaços previstos para monetização:** banners e cards patrocinados demonstrativos integrados ao layout.
 
 ## 4. Tecnologias utilizadas
 - **Frontend:** React 19, TypeScript, Vite
-- **Qualidade & Análise Estática:** Oxlint, TypeScript (`tsc --noEmit`)
+- **Qualidade & Análise Estática:** Oxlint, TypeScript (`tsc -b`)
 - **Testes:** Vitest + React Testing Library *(Fase 3)*
 - **Segurança:** CodeQL (SAST), Gitleaks (Secret Scanning), `npm audit` + Dependabot (SCA) *(Fase 4)*
 - **CI/CD & Deploy:** GitHub Actions + GitHub Pages *(Fases 3–5)*
@@ -27,7 +31,25 @@ O foco técnico do projeto é demonstrar um processo completo e automatizado de 
 - **Containerização (Bônus):** Docker multi-stage (Node + Nginx) + GitHub Container Registry (GHCR) *(Fase 7)*
 
 ## 5. Arquitetura da aplicação
-*(Será detalhada conforme a implementação da SPA)*
+A aplicação foi estruturada com separação clara entre **regras de negócio puras** (`src/domain/`) e **camada de apresentação React** (`src/components/`), facilitando testes unitários determinísticos e manutenção:
+
+```text
+src/
+├── domain/
+│   ├── types.ts                # Contratos TypeScript de entrada e saída
+│   ├── taxTables.ts            # Tabelas progressivas INSS/IRRF, Simples Nacional e formatadores
+│   ├── cltCalculator.ts        # Motor de cálculo do pacote efetivo CLT
+│   ├── pjCalculator.ts         # Motor de cálculo líquido PJ e validação do teto MEI
+│   ├── comparison.ts           # Comparativo CLT vs PJ e busca binária de break-even
+│   ├── freelancerCalculator.ts # Precificação de valor/hora, diária e projeto
+│   └── storage.ts              # Persistência segura no localStorage e exportação de resumo
+├── components/
+│   ├── NumberField.tsx         # Campo numérico acessível com prefixo/sufixo
+│   ├── CltVsPjView.tsx         # Tela principal do comparador CLT vs PJ
+│   ├── FreelancerView.tsx      # Tela da calculadora Freelancer
+│   └── SponsoredSlot.tsx       # Espaços publicitários / conteúdo patrocinado
+└── App.tsx                     # Shell SPA com navegação por abas
+```
 
 ## 6. Estratégia de branches e versionamento
 Este projeto adota o **GitHub Flow** combinado com **Conventional Commits** e **Semantic Versioning (SemVer)**:
