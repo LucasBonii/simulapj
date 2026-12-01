@@ -1,6 +1,7 @@
 # SimulaPJ — Simulador CLT vs PJ & Calculadora Freelancer
 
 [![CI Pipeline](https://github.com/LucasBonii/simulapj/actions/workflows/ci.yml/badge.svg)](https://github.com/LucasBonii/simulapj/actions/workflows/ci.yml)
+[![CodeQL SAST](https://github.com/LucasBonii/simulapj/actions/workflows/codeql.yml/badge.svg)](https://github.com/LucasBonii/simulapj/actions/workflows/codeql.yml)
 
 > Projeto final da disciplina de **Integração Contínua (CI/CD)**: uma Single Page Application (SPA) desenvolvida com foco em automação completa de versionamento, qualidade, testes, segurança, build, deploy contínuo, monitoramento e containerização.
 
@@ -73,11 +74,14 @@ O pipeline principal está definido em [`.github/workflows/ci.yml`](.github/work
 flowchart LR
   A[Commit / Pull Request] --> B[Qualidade: Oxlint + TypeScript]
   A --> C[Testes: Vitest + Cobertura]
+  A --> S[Segurança: npm audit + Dependency Review + Gitleaks]
+  A --> Q[SAST: GitHub CodeQL]
   B --> D[Build de Produção]
   C --> D
+  S --> D
 ```
 
-- **Fail-fast / Quality Gate:** O job `build` declara `needs: [quality, test]`. Qualquer erro de lint, tipagem, teste quebrado ou cobertura abaixo do mínimo interrompe o pipeline e impede o avanço da entrega.
+- **Fail-fast / Quality Gate:** O job `build` declara `needs: [quality, test, security]`. Qualquer erro de lint, tipagem, teste quebrado, cobertura abaixo do mínimo, vulnerabilidade alta/crítica ou segredo exposto interrompe o pipeline e impede o avanço da entrega.
 - **Instalação determinística:** Todos os jobs utilizam `npm ci` com cache do `package-lock.json`.
 
 ## 8. Testes automatizados
@@ -104,7 +108,19 @@ A verificação estática ocorre em duas camadas complementares no job `quality`
 2. **TypeScript em modo `strict` (`npm run typecheck`):** valida tipos, variáveis/parâmetros não utilizados e exaustividade de `switch` via `tsc -b --noEmit`.
 
 ## 10. Segurança
-*(Em construção — Fase 4)*
+O pipeline incorpora controles em múltiplas camadas cobrindo código-fonte, dependências, segredos e cadeia de suprimentos (*supply chain*):
+
+| Camada | Ferramenta | Onde executa | Justificativa técnica |
+| :--- | :--- | :--- | :--- |
+| **SAST (Análise Estática de Segurança)** | **GitHub CodeQL** (`+security-extended`) | `.github/workflows/codeql.yml` (PR, push e cron semanal) | Análise semântica profunda de fluxo de dados em TypeScript/React (detecta XSS, prototype pollution, regex DoS, etc.) com integração nativa à aba *Security → Code scanning* (SARIF) e custo zero em repositórios públicos. |
+| **SCA (Análise de Dependências)** | **`npm audit --audit-level=high`** | `.github/workflows/ci.yml` (job `security`) | Verifica vulnerabilidades conhecidas (CVEs) em toda a árvore do `package-lock.json`, falhando o build se houver severidade alta ou crítica. |
+| **Supply Chain em PRs** | **GitHub Dependency Review Action** | `.github/workflows/ci.yml` (em Pull Requests) | Bloqueia automaticamente PRs que introduzam novas dependências com vulnerabilidades altas/críticas antes mesmo do merge. |
+| **Secret Scanning** | **Gitleaks v8.21.2** (`--redact`) | `.github/workflows/ci.yml` (com `fetch-depth: 0`) | Varre tanto o código atual quanto todo o histórico de commits em busca de chaves de API, tokens e credenciais hardcoded, interrompendo o pipeline em caso de vazamento. |
+| **Atualização Contínua de Dependências** | **Dependabot** | `.github/dependabot.yml` | Monitora semanalmente pacotes `npm` e ações do `github-actions`, abrindo PRs automatizados contra vulnerabilidades na cadeia de suprimentos. |
+
+### Gestão de Secrets, Variáveis e Menor Privilégio
+- **Zero credenciais no código-fonte:** a aplicação é 100% client-side e não armazena chaves sensíveis; o arquivo [`.env.example`](.env.example) documenta o padrão seguro para variáveis públicas (`VITE_*`).
+- **Permissões mínimas (`permissions:`):** cada workflow declara explicitamente apenas os escopos estritamente necessários (ex.: `contents: read` no CI; `security-events: write` apenas no CodeQL), reduzindo a superfície de ataque do `GITHUB_TOKEN`.
 
 ## 11. Build e artefatos
 *(Em construção — Fase 5)*
