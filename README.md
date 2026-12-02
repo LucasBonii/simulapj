@@ -2,6 +2,7 @@
 
 [![CI/CD Pipeline](https://github.com/LucasBonii/simulapj/actions/workflows/ci.yml/badge.svg)](https://github.com/LucasBonii/simulapj/actions/workflows/ci.yml)
 [![CodeQL SAST](https://github.com/LucasBonii/simulapj/actions/workflows/codeql.yml/badge.svg)](https://github.com/LucasBonii/simulapj/actions/workflows/codeql.yml)
+[![Monitoramento & Health Check](https://github.com/LucasBonii/simulapj/actions/workflows/monitor.yml/badge.svg)](https://github.com/LucasBonii/simulapj/actions/workflows/monitor.yml)
 
 **Aplicação publicada:** [https://lucasbonii.github.io/simulapj/](https://lucasbonii.github.io/simulapj/)
 
@@ -143,7 +144,28 @@ O pipeline incorpora controles em múltiplas camadas cobrindo código-fonte, dep
 - **Autenticação segura:** utiliza o ambiente protegido `github-pages` e token OIDC efêmero (`permissions: pages: write, id-token: write`), eliminando a necessidade de tokens estáticos ou chaves SSH de deploy.
 
 ## 13. Monitoramento e observabilidade
-*(Em construção — Fase 6)*
+O projeto separa claramente duas responsabilidades distintas da engenharia de entrega:
+- **CI/CD (`ci.yml`):** valida se uma **nova versão** está pronta e pode ser entregue em produção.
+- **Monitoramento pós-deploy (`monitor.yml`):** verifica continuamente se a **versão já publicada** permanece disponível e íntegra para os usuários finais.
+
+### Como funciona o workflow [`.github/workflows/monitor.yml`](.github/workflows/monitor.yml)
+```mermaid
+flowchart LR
+  A[GitHub Actions Cron 6h / Manual] --> B[Aplicação publicada no GitHub Pages]
+  B --> C[Health Check com até 3 tentativas]
+  C -->|HTTP 200 + HTML válido + build-info.json| D[Sucesso no Summary e fecha Issue se existir]
+  C -->|Falha persistente| E[Abre/atualiza GitHub Issue label monitoring e falha workflow]
+```
+
+### Critérios que definem se a aplicação está disponível ou indisponível
+1. **Disponibilidade HTTP:** requisição `GET` em `https://lucasbonii.github.io/simulapj/` deve responder `HTTP 200` dentro do timeout de 15s (com medição de latência em ms).
+2. **Integridade de conteúdo da SPA:** o HTML retornado deve conter o título esperado (`SimulaPJ`), o container React (`id="root"`) e referências aos assets compilados (`assets/`).
+3. **Verificação de rastreabilidade (`build-info.json`):** valida que o manifesto JSON publicado está acessível e corresponde ao aplicativo `simulapj`, registrando versão e commit ativos em produção.
+4. **Resiliência (retentativas):** em caso de erro momentâneo, realiza até **3 tentativas** com intervalo de 10 segundos antes de declarar incidente.
+5. **Gestão automatizada de incidentes:**
+   - **Queda detectada:** cria automaticamente uma **GitHub Issue** com a label `monitoring` contendo status HTTP, motivo, tentativas e link para os logs (ou comenta na Issue já aberta, evitando duplicação) e falha o workflow (disparando notificação do GitHub Actions).
+   - **Recuperação detectada:** ao voltar a responder corretamente em execução posterior, comenta os dados de recuperação e **fecha a Issue automaticamente**.
+   - Também suporta execução manual (`workflow_dispatch`) com parâmetro `target_url` para testes controlados de simulação de queda.
 
 ## 14. Docker (Bônus)
 *(Em construção — Fase 7)*
