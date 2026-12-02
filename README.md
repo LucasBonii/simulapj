@@ -1,7 +1,9 @@
 # SimulaPJ — Simulador CLT vs PJ & Calculadora Freelancer
 
-[![CI Pipeline](https://github.com/LucasBonii/simulapj/actions/workflows/ci.yml/badge.svg)](https://github.com/LucasBonii/simulapj/actions/workflows/ci.yml)
+[![CI/CD Pipeline](https://github.com/LucasBonii/simulapj/actions/workflows/ci.yml/badge.svg)](https://github.com/LucasBonii/simulapj/actions/workflows/ci.yml)
 [![CodeQL SAST](https://github.com/LucasBonii/simulapj/actions/workflows/codeql.yml/badge.svg)](https://github.com/LucasBonii/simulapj/actions/workflows/codeql.yml)
+
+**Aplicação publicada:** [https://lucasbonii.github.io/simulapj/](https://lucasbonii.github.io/simulapj/)
 
 > Projeto final da disciplina de **Integração Contínua (CI/CD)**: uma Single Page Application (SPA) desenvolvida com foco em automação completa de versionamento, qualidade, testes, segurança, build, deploy contínuo, monitoramento e containerização.
 
@@ -76,9 +78,10 @@ flowchart LR
   A --> C[Testes: Vitest + Cobertura]
   A --> S[Segurança: npm audit + Dependency Review + Gitleaks]
   A --> Q[SAST: GitHub CodeQL]
-  B --> D[Build de Produção]
+  B --> D[Build & Artefato dist/]
   C --> D
   S --> D
+  D -->|somente na branch main| E[Deploy: GitHub Pages]
 ```
 
 - **Fail-fast / Quality Gate:** O job `build` declara `needs: [quality, test, security]`. Qualquer erro de lint, tipagem, teste quebrado, cobertura abaixo do mínimo, vulnerabilidade alta/crítica ou segredo exposto interrompe o pipeline e impede o avanço da entrega.
@@ -123,10 +126,21 @@ O pipeline incorpora controles em múltiplas camadas cobrindo código-fonte, dep
 - **Permissões mínimas (`permissions:`):** cada workflow declara explicitamente apenas os escopos estritamente necessários (ex.: `contents: read` no CI; `security-events: write` apenas no CodeQL), reduzindo a superfície de ataque do `GITHUB_TOKEN`.
 
 ## 11. Build e artefatos
-*(Em construção — Fase 5)*
+- **Como o build é realizado:** o comando `npm run build` executa primeiro a compilação/verificação de tipos TypeScript (`tsc -b`) e em seguida o empacotamento com **Vite** (`vite build`), aplicando transpilação, *tree-shaking*, minificação e *content hashing* nos arquivos estáticos. O caminho base é parametrizado via `VITE_BASE_PATH` em [`vite.config.ts`](vite.config.ts) (`/simulapj/` no GitHub Pages e `/` localmente/Docker).
+- **Quais arquivos constituem o artefato (`dist/`):**
+  - `dist/index.html` — ponto de entrada da SPA com referências aos bundles com hash;
+  - `dist/404.html` — cópia de fallback para roteamento SPA no GitHub Pages;
+  - `dist/assets/index-<hash>.js` e `dist/assets/index-<hash>.css` — código JavaScript e CSS minificados com *cache busting*;
+  - `dist/favicon.svg` — ícone da aplicação;
+  - `dist/build-info.json` — manifesto gerado pelo pipeline contendo versão (`package.json`), hash do commit (`GITHUB_SHA`), branch e data/hora UTC do build.
+- **Em qual etapa do pipeline é produzido:** no job **`Build da Aplicação`** de [`.github/workflows/ci.yml`](.github/workflows/ci.yml), executado **somente após** a aprovação dos jobs `quality`, `test` e `security`.
+- **Como o artefato é utilizado na publicação:** seguimos o princípio ***Build Once, Deploy Anywhere***. O job `build` armazena o diretório `dist/` tanto como artefato versionado no GitHub Actions (`simulapj-dist-<sha>`, retido por 30 dias para auditoria) quanto como artefato imutável do GitHub Pages (`actions/upload-pages-artifact@v3`). O job `deploy` apenas publica esse mesmo artefato, sem recompilar o código.
 
 ## 12. Deploy
-*(Em construção — Fase 5)*
+- **Serviço de hospedagem:** **GitHub Pages** (gratuito, HTTPS automático e nativamente integrado ao GitHub Actions).
+- **URL pública:** [https://lucasbonii.github.io/simulapj/](https://lucasbonii.github.io/simulapj/)
+- **Gatilho e proteção:** o job `Deploy (GitHub Pages)` executa exclusivamente quando uma alteração é integrada na branch **`main`** (`if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'`) e após aprovação integral de qualidade, testes, segurança e build. Pull Requests validam e geram o artefato, mas nunca alteram produção.
+- **Autenticação segura:** utiliza o ambiente protegido `github-pages` e token OIDC efêmero (`permissions: pages: write, id-token: write`), eliminando a necessidade de tokens estáticos ou chaves SSH de deploy.
 
 ## 13. Monitoramento e observabilidade
 *(Em construção — Fase 6)*
