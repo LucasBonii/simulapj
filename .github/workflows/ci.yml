@@ -1,4 +1,4 @@
-name: CI Pipeline
+name: CI/CD Pipeline
 
 on:
   push:
@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   quality:
@@ -131,9 +131,64 @@ jobs:
         run: npm ci
 
       - name: Gerar build de produção (Vite)
+        env:
+          VITE_BASE_PATH: /${{ github.event.repository.name }}/
         run: npm run build
 
-      - name: Verificar integridade do artefato dist/
+      - name: Preparar fallback SPA e manifesto do artefato
+        run: |
+          cp dist/index.html dist/404.html
+          node -e '
+            const fs = require("fs");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            const info = {
+              app: pkg.name,
+              version: pkg.version,
+              commit: process.env.GITHUB_SHA,
+              ref: process.env.GITHUB_REF_NAME,
+              builtAtUtc: new Date().toISOString(),
+            };
+            fs.writeFileSync("dist/build-info.json", JSON.stringify(info, null, 2) + "\n");
+          '
+
+      - name: Verificar integridade e registrar resumo do artefato dist/
         run: |
           test -f dist/index.html
-          ls -lh dist/ dist/assets/
+          test -f dist/404.html
+          test -f dist/build-info.json
+          {
+            echo "### Artefato de Build Produzido (\`dist/\`)"
+            echo '```text'
+            ls -lh dist/ dist/assets/
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Armazenar artefato versionado no GitHub Actions
+        uses: actions/upload-artifact@v4
+        with:
+          name: simulapj-dist-${{ github.sha }}
+          path: dist/
+          retention-days: 30
+
+      - name: Empacotar artefato imutável para o GitHub Pages
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    name: Deploy (GitHub Pages)
+    needs: [build]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publicar artefato no GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
