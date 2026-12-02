@@ -82,9 +82,40 @@ jobs:
           path: coverage/
           retention-days: 14
 
+  security:
+    name: Segurança (SCA & Secret Scanning)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout completo do histórico Git
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Auditoria de dependências (npm audit --audit-level=high)
+        run: npm audit --audit-level=high
+
+      - name: Revisão de novas dependências no PR (Supply Chain)
+        if: github.event_name == 'pull_request'
+        uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high
+
+      - name: Secret Scanning com Gitleaks (código + histórico Git)
+        run: |
+          GITLEAKS_VERSION="8.21.2"
+          curl -sSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" -o /tmp/gitleaks.tar.gz
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          /tmp/gitleaks detect --source . --verbose --redact
+
   build:
     name: Build da Aplicação
-    needs: [quality, test]
+    needs: [quality, test, security]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout do código
