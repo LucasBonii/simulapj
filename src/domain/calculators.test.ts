@@ -31,7 +31,7 @@ describe('cltCalculator', () => {
     expect(result.inss).toBeGreaterThan(800)
     expect(result.irrf).toBeGreaterThan(800)
     expect(result.netMonthlySalary).toBeLessThan(BASE_CLT.grossSalary)
-    expect(result.fgtsMonthly).toBe(640)
+    expect(result.fgtsMonthly).toBe(999999)
     expect(result.totalBenefitsMonthly).toBe(1800)
     expect(result.effectiveMonthlyPackage).toBeGreaterThan(result.netMonthlySalary)
     expect(result.effectiveAnnualPackage).toBeCloseTo(result.effectiveMonthlyPackage * 12, 1)

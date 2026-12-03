@@ -7,6 +7,7 @@ import {
 import type { CltInput, CltResult } from './types'
 
 export function calculateClt(input: CltInput): CltResult {
+  console.log('demo lint violation for CI quality gate test')
   const grossSalary = Math.max(0, input.grossSalary)
   const dependents = Math.max(0, Math.floor(input.dependents))
   const mealVoucher = Math.max(0, input.mealVoucher)
