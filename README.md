@@ -83,6 +83,8 @@ flowchart LR
   C --> D
   S --> D
   D -->|somente na branch main| E[Deploy: GitHub Pages]
+  D --> F[Docker: Build + Smoke Test]
+  F -->|somente na branch main| G[Publish: GHCR ghcr.io]
 ```
 
 - **Fail-fast / Quality Gate:** O job `build` declara `needs: [quality, test, security]`. Qualquer erro de lint, tipagem, teste quebrado, cobertura abaixo do mínimo, vulnerabilidade alta/crítica ou segredo exposto interrompe o pipeline e impede o avanço da entrega.
@@ -168,7 +170,27 @@ flowchart LR
    - Também suporta execução manual (`workflow_dispatch`) com parâmetro `target_url` para testes controlados de simulação de queda.
 
 ## 14. Docker (Bônus)
-*(Em construção — Fase 7)*
+A aplicação conta com containerização completa e automatizada no pipeline de CI/CD, sem dependência de serviços pagos:
+
+- **Multi-stage [`Dockerfile`](Dockerfile):**
+  1. **Estágio `builder` (`node:24-alpine`):** instala dependências com `npm ci` e gera o artefato otimizado (`dist/`) com `VITE_BASE_PATH=/`.
+  2. **Estágio `runtime` (`nginxinc/nginx-unprivileged:1.27-alpine`):** imagem enxuta e executada como **usuário não-root** na porta `8080`, contendo apenas os arquivos estáticos compilados e a configuração [`docker/nginx.conf`](docker/nginx.conf) (compressão Gzip, fallback SPA, headers de segurança e endpoint `/healthz` monitorado por `HEALTHCHECK` nativo).
+- **Integração no pipeline ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)):**
+  - Em todo **Pull Request** e **push**, o job `Docker (Build, Smoke Test & GHCR)` constrói a imagem, sobe um container real e valida via HTTP tanto `/healthz` quanto o HTML da SPA (`SimulaPJ`).
+  - Na branch **`main`**, após o smoke test passar, a imagem é publicada automaticamente no **GitHub Container Registry (GHCR)** (`ghcr.io/lucasbonii/simulapj`) com tags `latest`, `main` e `sha-<commit>`, utilizando apenas o `GITHUB_TOKEN` com permissão mínima `packages: write`.
+
+### Como executar via Docker localmente
+**Opção 1 — Usando a imagem publicada no GHCR:**
+```bash
+docker run --rm -p 8080:8080 ghcr.io/lucasbonii/simulapj:latest
+# Acesse http://localhost:8080 e http://localhost:8080/healthz
+```
+
+**Opção 2 — Construindo localmente a partir do `Dockerfile`:**
+```bash
+docker build -t simulapj:local .
+docker run --rm -p 8080:8080 simulapj:local
+```
 
 ## 15. Evidências
 *(Será preenchido ao final do desenvolvimento com prints e links reais de execuções)*
