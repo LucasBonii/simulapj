@@ -28,13 +28,13 @@ Como produto Web com potencial de monetização, a interface prevê **espaços p
 - [x] **Espaços previstos para monetização:** banners e cards patrocinados demonstrativos integrados ao layout.
 
 ## 4. Tecnologias utilizadas
-- **Frontend:** React 19, TypeScript, Vite
-- **Qualidade & Análise Estática:** Oxlint, TypeScript (`tsc -b`)
-- **Testes:** Vitest + React Testing Library *(Fase 3)*
-- **Segurança:** CodeQL (SAST), Gitleaks (Secret Scanning), `npm audit` + Dependabot (SCA) *(Fase 4)*
-- **CI/CD & Deploy:** GitHub Actions + GitHub Pages *(Fases 3–5)*
-- **Monitoramento:** GitHub Actions agendado (Health Check + abertura automática de Issue) *(Fase 6)*
-- **Containerização (Bônus):** Docker multi-stage (Node + Nginx) + GitHub Container Registry (GHCR) *(Fase 7)*
+- **Frontend:** React 19, TypeScript (`strict`), Vite 8
+- **Qualidade & Análise Estática:** Oxlint (`--deny-warnings`, 157 regras), TypeScript (`tsc -b --noEmit`)
+- **Testes & Cobertura:** Vitest + `@vitest/coverage-v8` + React Testing Library (`jsdom`)
+- **Segurança & Supply Chain:** GitHub CodeQL (SAST), Gitleaks v8.21.2 (Secret Scanning), `npm audit` + GitHub Dependency Review + Dependabot (SCA)
+- **CI/CD & Deploy:** GitHub Actions + GitHub Pages (OIDC)
+- **Monitoramento:** GitHub Actions agendado (`cron`) com Health Check, retentativas e automação de GitHub Issues
+- **Containerização (Bônus):** Docker multi-stage (`node:24-alpine` + `nginxinc/nginx-unprivileged:1.27-alpine`) + GitHub Container Registry (GHCR)
 
 ## 5. Arquitetura da aplicação
 A aplicação foi estruturada com separação clara entre **regras de negócio puras** (`src/domain/`) e **camada de apresentação React** (`src/components/`), facilitando testes unitários determinísticos e manutenção:
@@ -193,4 +193,47 @@ docker run --rm -p 8080:8080 simulapj:local
 ```
 
 ## 15. Evidências
-*(Será preenchido ao final do desenvolvimento com prints e links reais de execuções)*
+Todos os marcos do projeto foram construídos de forma incremental via branches, commits semânticos, Pull Requests revisados e tags de versão (`v0.1.0` → `v1.0.0`), com proteção de branch (`Ruleset`) exigindo PR e checks verdes na `main`.
+
+### Evolução incremental (Pull Requests e Versões)
+| Versão | Etapa | Pull Request |
+| :--- | :--- | :--- |
+| `v0.1.0` | Scaffold React/Vite/TS, estratégia Git e template de PR | Commit inicial na `main` |
+| `v0.2.0` | Implementação da SPA **SimulaPJ** (domínio puro + UI + espaços patrocinados) | [PR #1](https://github.com/LucasBonii/simulapj/pull/1) |
+| `v0.3.0` | 32 testes automatizados (~97% linhas), thresholds de cobertura, Oxlint estrito e CI | [PR #2](https://github.com/LucasBonii/simulapj/pull/2) |
+| `v0.4.0` | Segurança: CodeQL SAST, Gitleaks, `npm audit`, Dependency Review e Dependabot | [PR #3](https://github.com/LucasBonii/simulapj/pull/3) |
+| `v0.5.0` | Build formal, artefato `dist/` (`build-info.json`) e Deploy Contínuo no GitHub Pages | [PR #4](https://github.com/LucasBonii/simulapj/pull/4) |
+| `v0.6.0` | Monitoramento agendado (Health Check + retentativas + GitHub Issues automáticas) | [PR #5](https://github.com/LucasBonii/simulapj/pull/5) |
+| `v0.7.0` | **Bônus Docker:** `Dockerfile` multi-stage, Nginx não-root, Smoke Test e GHCR | [PR #11](https://github.com/LucasBonii/simulapj/pull/11) |
+| `v1.0.0` | Consolidação final da documentação, evidências e release oficial | Release `v1.0.0` |
+
+### Evidências reais de automação no GitHub
+- **Pipeline completo ponta a ponta (Qualidade → Testes → Segurança → Build → Deploy Pages + Docker GHCR):**
+  [Execução #47177664709 (todos os 6 jobs verdes + artefatos `simulapj-dist-*` e `coverage-report`)](https://github.com/LucasBonii/simulapj/actions/runs/47177664709)
+- **Bloqueio automático por falha de Qualidade e Teste (Quality Gate funcionando):**
+  [PR #13 (fechado sem merge)](https://github.com/LucasBonii/simulapj/pull/13) e [Execução #47178248618](https://github.com/LucasBonii/simulapj/actions/runs/47178248618) — violação intencional de lint (`console.log`) e teste quebrado interromperam imediatamente o pipeline, bloqueando `Build da Aplicação`, `Docker` e `Deploy`.
+- **SAST (GitHub CodeQL) sem alertas de segurança:**
+  [Execução CodeQL #47177664729](https://github.com/LucasBonii/simulapj/actions/runs/47177664729)
+- **Supply Chain / Dependabot ativo no repositório:**
+  PRs abertos automaticamente pelo Dependabot ([#6](https://github.com/LucasBonii/simulapj/pull/6) a [#10](https://github.com/LucasBonii/simulapj/pull/10)) monitorando atualizações das GitHub Actions.
+- **Monitoramento pós-deploy — Detecção de incidente, abertura e fechamento automático de Issue:**
+  1. [Execução saudável #47174765328 (`HTTP 200` + HTML + `build-info.json`)](https://github.com/LucasBonii/simulapj/actions/runs/47174765328)
+  2. [Simulação controlada de indisponibilidade #47178096588 (`HTTP 404`, 3 tentativas esgotadas)](https://github.com/LucasBonii/simulapj/actions/runs/47178096588) → abriu automaticamente a **[Issue #12](https://github.com/LucasBonii/simulapj/issues/12)**
+  3. [Execução de recuperação #47178337795 (`HTTP 200`)](https://github.com/LucasBonii/simulapj/actions/runs/47178337795) → comentou e **fechou automaticamente a [Issue #12](https://github.com/LucasBonii/simulapj/issues/12)**
+- **Aplicação publicada e manifesto de rastreabilidade:**
+  - SPA pública: [https://lucasbonii.github.io/simulapj/](https://lucasbonii.github.io/simulapj/)
+  - Manifesto do artefato em produção: [https://lucasbonii.github.io/simulapj/build-info.json](https://lucasbonii.github.io/simulapj/build-info.json)
+- **Imagem Docker publicada no GHCR (Bônus):**
+  - Registry: `ghcr.io/lucasbonii/simulapj:latest` ([Packages do repositório](https://github.com/LucasBonii/simulapj/pkgs/container/simulapj))
+
+### Como executar localmente
+```bash
+git clone https://github.com/LucasBonii/simulapj.git
+cd simulapj
+npm ci
+npm run dev            # Servidor de desenvolvimento
+npm run lint           # Oxlint (--deny-warnings)
+npm run typecheck      # TypeScript strict
+npm run test:coverage  # 32 testes + validação de cobertura mínima
+npm run build          # Artefato de produção em dist/
+```
