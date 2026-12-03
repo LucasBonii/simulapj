@@ -192,3 +192,83 @@ jobs:
       - name: Publicar artefato no GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+  docker:
+    name: Docker (Build, Smoke Test & GHCR)
+    needs: [build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      - name: Configurar Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Construir imagem Docker local para validação (Smoke Test)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          load: true
+          tags: simulapj:smoke
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Executar container e validar /healthz + HTML da SPA
+        run: |
+          docker run -d --name simulapj-smoke -p 127.0.0.1:8080:8080 simulapj:smoke
+          sleep 2
+          HEALTH=$(curl -fsS http://127.0.0.1:8080/healthz)
+          echo "Resposta /healthz: $HEALTH"
+          echo "$HEALTH" | grep -q "healthy"
+          curl -fsS http://127.0.0.1:8080/ | grep -q "SimulaPJ"
+          echo "Smoke test do container aprovado!"
+
+      - name: Encerrar container de teste
+        if: always()
+        run: docker rm -f simulapj-smoke || true
+
+      - name: Autenticar no GitHub Container Registry (GHCR)
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extrair metadados e tags da imagem
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=latest
+            type=sha,prefix=sha-
+            type=ref,event=branch
+
+      - name: Publicar imagem no GHCR (ghcr.io)
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+
+      - name: Registrar resumo da imagem no Job Summary
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          IMAGE_TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          {
+            echo "### Imagem Docker Publicada no GHCR"
+            echo '```text'
+            echo "$IMAGE_TAGS"
+            echo '```'
+            echo "Execução rápida: \`docker run -p 8080:8080 ghcr.io/${GITHUB_REPOSITORY,,}:latest\`"
+          } >> "$GITHUB_STEP_SUMMARY"
