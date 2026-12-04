@@ -172,7 +172,7 @@ jobs:
 
       - name: Empacotar artefato imutável para o GitHub Pages
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: dist
 
