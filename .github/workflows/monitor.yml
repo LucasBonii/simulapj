@@ -164,7 +164,7 @@ jobs:
           EOF
 
       - name: Abrir ou fechar GitHub Issue de incidente automaticamente
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           CHECK_HEALTHY: ${{ steps.check.outputs.healthy }}
           CHECK_TARGET_URL: ${{ steps.check.outputs.target_url }}
