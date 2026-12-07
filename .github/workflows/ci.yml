@@ -242,7 +242,7 @@ jobs:
       - name: Extrair metadados e tags da imagem
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
